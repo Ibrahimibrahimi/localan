@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Waiting for approval · LanShare{% endblock %}
+{% block body %}
+<main class="min-h-screen grid place-items-center p-4">
+  <div class="card bg-base-100 shadow-lg border border-base-300 max-w-sm w-full text-center">
+    <div class="card-body">
+      <div class="text-4xl">⏳</div>
+      <h1 class="card-title justify-center">Waiting for approval</h1>
+      <p class="text-sm text-slate-500">An admin needs to approve your account before you can use LanShare.</p>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-ghost btn-sm">Sign out</button>
+      </form>
+    </div>
+  </div>
+</main>
+{% endblock %}

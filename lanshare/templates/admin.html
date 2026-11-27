@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Admin · LanShare{% endblock %}
+{% block body %}
+<div class="navbar bg-base-100 border-b border-base-300 px-4">
+  <div class="flex-1"><a href="{{ url_for('pages.index') }}" class="btn btn-ghost btn-sm">← Back</a><span class="text-lg font-bold ml-2">Admin</span></div>
+  <div class="flex-none"><span class="badge badge-primary">{{ me.username }}</span></div>
+</div>
+<main class="max-w-5xl mx-auto p-4 space-y-5">
+  <section class="grid sm:grid-cols-3 gap-3">
+    <div class="stat bg-base-100 border border-base-300 rounded-2xl"><div class="stat-title">Files</div><div class="stat-value text-2xl" id="statFiles">0</div></div>
+    <div class="stat bg-base-100 border border-base-300 rounded-2xl"><div class="stat-title">Disk used</div><div class="stat-value text-2xl" id="statBytes">0</div></div>
+    <div class="stat bg-base-100 border border-base-300 rounded-2xl"><div class="stat-title">Users</div><div class="stat-value text-2xl" id="statUsers">0</div></div>
+  </section>
+  <section class="card bg-base-100 border border-base-300">
+    <div class="card-body gap-3">
+      <h2 class="card-title text-base">Invite code</h2>
+      <p class="text-xs text-slate-500">Leave empty to allow anyone to request an account. New accounts still need approval.</p>
+      <div class="flex gap-2">
+        <input id="inviteCode" class="input input-bordered input-sm flex-1" placeholder="No invite code">
+        <button id="saveInvite" class="btn btn-primary btn-sm">Save</button>
+      </div>
+    </div>
+  </section>
+  <section class="card bg-base-100 border border-base-300 overflow-x-auto">
+    <div class="card-body p-4">
+      <h2 class="card-title text-base">Users</h2>
+      <table class="table table-sm">
+        <thead><tr><th>User</th><th>Status</th><th>Quota (MB)</th><th>Actions</th></tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card bg-base-100 border border-base-300">
+    <div class="card-body p-4">
+      <h2 class="card-title text-base">Recent activity</h2>
+      <ul id="activity" class="text-sm divide-y divide-base-300"></ul>
+    </div>
+  </section>
+</main>
+<div class="toast toast-end z-50" id="toasts"></div>
+<script>
+const CSRF = {{ csrf|tojson }};
+const esc = s => { const d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; };
+function toast(msg, type="info") { const t = document.createElement("div"); t.className = `alert alert-${type} text-sm shadow`; t.textContent = msg; document.getElementById("toasts").appendChild(t); setTimeout(() => t.remove(), 3000); }
+const size = n => n < 1048576 ? (n/1024).toFixed(0)+" KB" : n < 1073741824 ? (n/1048576).toFixed(1)+" MB" : (n/1073741824).toFixed(2)+" GB";
+async function api(url, opts={}) { const r = await fetch(url, opts); const j = await r.json(); if (!r.ok) { toast(j.error || "Error", "error"); return null; } return j; }
+async function load() {
+  const j = await api("/api/admin/overview"); if (!j) return;
+  document.getElementById("statFiles").textContent = j.usage.files;
+  document.getElementById("statBytes").textContent = size(j.usage.bytes);
+  document.getElementById("statUsers").textContent = j.users.length;
+  document.getElementById("inviteCode").value = j.invite_code || "";
+  document.getElementById("userRows").innerHTML = j.users.map(u => `<tr>
+    <td>${esc(u.username)} ${u.is_admin ? '<span class="badge badge-primary badge-sm">admin</span>' : ""}</td>
+    <td><span class="badge badge-sm ${u.status === "active" ? "badge-success" : u.status === "pending" ? "badge-warning" : "badge-error"}">${esc(u.status)}</span></td>
+    <td><input class="input input-bordered input-xs w-24" type="number" min="0" value="${Math.round((u.quota_bytes||0)/1048576)}" data-quota="${u.id}"></td>
+    <td class="flex flex-wrap gap-1">
+      ${u.status === "pending" ? `<button class="btn btn-xs btn-success" data-approve="${u.id}">Approve</button>` : ""}
+      <button class="btn btn-xs" data-save="${u.id}">Save</button>
+      <button class="btn btn-xs" data-reset="${u.id}">Reset pw</button>
+      ${u.is_admin ? "" : `<button class="btn btn-xs btn-error" data-remove="${u.id}">Remove</button>`}
+    </td></tr>`).join("");
+  document.getElementById("activity").innerHTML = j.activity.map(a => `<li class="py-2 flex gap-2">
+    <span class="text-xs text-slate-400 w-40">${esc(a.created)}</span>
+    <span>${esc(a.username || "system")} ${esc(a.action)} ${esc(a.detail || "")}</span></li>`).join("") || '<li class="py-3 text-slate-500">No activity yet.</li>';
+}
+document.getElementById("saveInvite").onclick = async () => {
+  const invite_code = document.getElementById("inviteCode").value.trim();
+  if (await api("/api/admin/settings", { method:"POST", headers:{"Content-Type":"application/json","X-CSRF-Token":CSRF}, body:JSON.stringify({invite_code}) })) toast("Saved", "success");
+};
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const id = b.dataset.approve || b.dataset.save || b.dataset.reset || b.dataset.remove; if (!id) return;
+  const headers = {"Content-Type":"application/json","X-CSRF-Token":CSRF};
+  if (b.dataset.approve) await api(`/api/admin/users/${id}`, {method:"PATCH", headers, body:JSON.stringify({status:"active"})});
+  if (b.dataset.save) {
+    const mb = Number(document.querySelector(`[data-quota="${id}"]`).value) || 0;
+    await api(`/api/admin/users/${id}`, {method:"PATCH", headers, body:JSON.stringify({quota_bytes: mb*1048576})});
+  }
+  if (b.dataset.reset) { const j = await api(`/api/admin/users/${id}/reset`, {method:"POST", headers}); if (j) { navigator.clipboard?.writeText(j.password); toast("New password: " + j.password, "success"); } }
+  if (b.dataset.remove && confirm("Remove this user and all their files?")) await api(`/api/admin/users/${id}`, {method:"DELETE", headers});
+  load();
+});
+load();
+</script>
+{% endblock %}

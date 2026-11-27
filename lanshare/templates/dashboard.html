@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · LanShare{% endblock %}
+{% block body %}
+<div class="navbar bg-base-100 border-b border-base-300 sticky top-0 z-30 px-4 gap-2">
+  <div class="flex-1 gap-2 items-center">
+    <span class="inline-grid place-items-center w-9 h-9 rounded-xl bg-primary text-primary-content">⇄</span>
+    <span class="text-lg font-bold hidden sm:inline">LanShare</span>
+  </div>
+  <div class="flex-none flex items-center gap-2">
+    <div class="tooltip tooltip-bottom hidden sm:block" id="peopleTip" data-tip=""><span class="badge badge-ghost" id="peopleBadge">0 people</span></div>
+    <button id="qrBtn" class="btn btn-ghost btn-sm" title="QR code for phones">QR</button>
+    <div class="dropdown dropdown-end">
+      <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-2">
+        <div class="avatar placeholder"><div class="w-7 rounded-full text-white" id="navAvatar" style="background:{{ me.avatar_color or '#2f5bea' }}"><span class="text-xs">{{ me.username[0]|upper }}</span></div></div>
+        <span class="hidden sm:inline">{{ me.username }}</span>{% if me.is_admin %}<span class="badge badge-primary badge-sm hidden sm:inline">admin</span>{% endif %}
+      </div>
+      <ul tabindex="0" class="menu dropdown-content bg-base-100 rounded-box z-40 w-44 p-2 shadow border border-base-300 mt-2">
+        <li><a href="{{ url_for('pages.profile_page') }}">Profile</a></li>
+        {% if me.is_admin %}<li><a href="{{ url_for('pages.admin_page') }}">Admin panel</a></li>{% endif %}
+        <li>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="w-full text-left px-3 py-2">Sign out</button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<main class="max-w-7xl mx-auto p-4 grid lg:grid-cols-5 gap-5">
+  <section class="lg:col-span-3 space-y-4">
+    <div id="drop" class="rounded-2xl border-2 border-dashed border-base-300 bg-base-100 p-6 text-center transition cursor-pointer">
+      <div class="text-3xl mb-1">📁</div>
+      <p class="font-semibold">Drop files here, or paste a screenshot with Ctrl+V</p>
+      <p class="text-sm text-slate-500">or <span class="link link-primary">browse your device</span></p>
+      <input id="picker" type="file" multiple class="hidden">
+      <div class="flex flex-wrap justify-center gap-2 mt-3">
+        <select id="uploadFolder" class="select select-bordered select-xs"><option value="">No folder</option></select>
+        <select id="uploadExpiry" class="select select-bordered select-xs">
+          <option value="">Never expires</option><option value="3600">1 hour</option>
+          <option value="86400">1 day</option><option value="604800">1 week</option>
+        </select>
+        <select id="uploadVisibility" class="select select-bordered select-xs">
+          <option value="public">Everyone</option><option value="private">Only me</option>
+          <option value="selected">Chosen people</option>
+        </select>
+        <select id="uploadRecipients" class="select select-bordered select-xs hidden" multiple></select>
+      </div>
+      <div id="uploadStatus" class="space-y-2 mt-3"></div>
+    </div>
+
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="card-title text-base flex-1">Shared files <span class="badge badge-ghost" id="fileCount">0</span></h2>
+          <button id="markRead" class="btn btn-ghost btn-xs">Mark read</button>
+          <input id="search" type="search" placeholder="Search files" class="input input-bordered input-sm w-40 sm:w-56">
+        </div>
+        <div id="filterChips" class="flex flex-wrap gap-1"></div>
+        <div id="bulkBar" class="hidden flex items-center gap-2 p-2 rounded-xl bg-base-200">
+          <span class="text-sm flex-1" id="bulkCount">0 selected</span>
+          <button id="bulkZip" class="btn btn-sm btn-primary">Download zip</button>
+          <button id="bulkClear" class="btn btn-sm btn-ghost">Clear</button>
+        </div>
+        <ul id="files" class="divide-y divide-base-300"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="lg:col-span-2 space-y-4">
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="card-title text-base">Share a note or link</h2>
+          <select id="postKind" class="select select-bordered select-xs">
+            <option value="auto">Auto</option><option value="text">Text</option>
+            <option value="link">Link</option><option value="code">Code</option>
+            <option value="markdown">Markdown</option>
+          </select>
+        </div>
+        <textarea id="postBody" class="textarea textarea-bordered h-24" placeholder="Paste a link, a snippet, or write a message…"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <select id="postExpiry" class="select select-bordered select-xs">
+            <option value="">Never expires</option><option value="3600">1 hour</option>
+            <option value="86400">1 day</option><option value="604800">1 week</option>
+          </select>
+          <select id="postVisibility" class="select select-bordered select-xs">
+            <option value="public">Everyone</option><option value="private">Only me</option>
+            <option value="selected">Chosen people</option>
+          </select>
+          <select id="postRecipients" class="select select-bordered select-xs hidden" multiple></select>
+          <span class="text-xs text-slate-500 flex-1">Ctrl + Enter to send</span>
+          <button id="postBtn" class="btn btn-primary btn-sm">Share</button>
+        </div>
+        <div id="linkPreview" class="hidden"></div>
+      </div>
+    </div>
+    <div id="posts" class="space-y-3"></div>
+
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 gap-2">
+        <div class="flex items-center justify-between">
+          <h2 class="card-title text-base">Chat</h2><span class="badge badge-ghost badge-sm" id="socketState">connecting…</span>
+        </div>
+        <ul id="chat" class="space-y-1 max-h-56 overflow-y-auto text-sm"></ul>
+        <div class="flex gap-2">
+          <input id="chatInput" class="input input-bordered input-sm flex-1" placeholder="Say something…" maxlength="2000">
+          <button id="chatBtn" class="btn btn-sm btn-secondary">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 gap-2">
+        <h2 class="card-title text-base">My clipboard <span class="badge badge-ghost badge-sm">only you</span></h2>
+        <textarea id="clipboardBox" class="textarea textarea-bordered h-20" placeholder="Notes synced across your own devices…"></textarea>
+        <button id="clipboardSave" class="btn btn-sm btn-ghost self-end">Sync</button>
+      </div>
+    </div>
+
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 gap-2">
+        <h2 class="card-title text-base">Guest links</h2>
+        <p class="text-xs text-slate-500">Use the share button on a file or note to create a password-protected link.</p>
+        <ul id="shareList" class="text-sm space-y-1"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="qrModal" class="modal"><div class="modal-box text-center">
+  <h3 class="font-bold text-lg mb-3">Open on your phone</h3>
+  <div class="bg-white inline-block p-3 rounded-xl"><img id="qrImage" alt="QR code" class="w-56 h-56"></div>
+  <p class="text-sm break-all mt-3" id="qrUrl"></p>
+  <form method="dialog" class="modal-action"><button class="btn">Close</button></form>
+</div></dialog>
+
+<dialog id="lightbox" class="modal"><div class="modal-box max-w-5xl p-2 bg-transparent shadow-none">
+  <div class="flex justify-between items-center mb-2">
+    <button class="btn btn-sm btn-ghost" id="lightPrev">←</button>
+    <span id="lightName" class="text-sm text-white drop-shadow"></span>
+    <button class="btn btn-sm btn-ghost" id="lightNext">→</button>
+  </div>
+  <img id="lightImage" class="max-h-[75vh] mx-auto rounded-lg">
+  <form method="dialog" class="modal-action mt-2"><button class="btn btn-sm">Close</button></form>
+</div></dialog>
+
+<dialog id="commentsModal" class="modal"><div class="modal-box">
+  <h3 class="font-bold text-lg mb-2">Comments</h3>
+  <ul id="commentList" class="space-y-2 max-h-72 overflow-y-auto text-sm"></ul>
+  <form id="commentForm" class="flex gap-2 mt-3">
+    <input id="commentBody" class="input input-bordered input-sm flex-1" placeholder="Write a comment…" required>
+    <button class="btn btn-sm btn-primary">Send</button>
+  </form>
+  <form method="dialog" class="modal-action"><button class="btn">Close</button></form>
+</div></dialog>
+
+<div class="toast toast-end z-50" id="toasts"></div>
+<script>window.LANSHARE = {{ config_json|safe }};</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

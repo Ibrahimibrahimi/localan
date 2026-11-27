@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Shared with you · LanShare{% endblock %}
+{% block body %}
+<main class="min-h-screen grid place-items-center p-4">
+  <div class="w-full max-w-xl">
+    <div class="text-center mb-4">
+      <div class="inline-grid place-items-center w-12 h-12 rounded-2xl bg-primary text-primary-content text-xl">⇄</div>
+      <h1 class="text-xl font-bold">LanShare · shared link</h1>
+    </div>
+    {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+    {% elif share.password_hash and not session.get('share:' + token) %}
+      <form method="post" class="card bg-base-100 border border-base-300">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="card-body gap-3">
+          <h2 class="card-title text-base">This link is password protected</h2>
+          <input name="password" type="password" class="input input-bordered" placeholder="Password" required autofocus>
+          <button class="btn btn-primary">Unlock</button>
+        </div>
+      </form>
+    {% elif share.item_type == 'file' %}
+      <div class="card bg-base-100 border border-base-300">
+        <div class="card-body items-center text-center">
+          <h2 class="card-title break-all">{{ item.name }}</h2>
+          <p class="text-sm text-slate-500">Shared by {{ owner }}</p>
+          <a class="btn btn-primary" href="{{ url_for('shares.guest_download', token=token) }}">Download</a>
+        </div>
+      </div>
+    {% else %}
+      <article class="card bg-base-100 border border-base-300">
+        <div class="card-body">
+          <h2 class="card-title text-base">Note from {{ owner }}</h2>
+          <p class="whitespace-pre-wrap break-words">{{ item.body }}</p>
+        </div>
+      </article>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

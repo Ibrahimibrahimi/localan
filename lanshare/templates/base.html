@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-theme="lanshare">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}LanShare{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/highlight.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="min-h-screen text-slate-800">
+{% block body %}{% endblock %}
+<script src="{{ url_for('static', filename='vendor/highlight.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

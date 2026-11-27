@@ -1,0 +1,8 @@
+body { background: #f3f6fb; font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif; }
+.drop-active { border-color: #2f5bea !important; background: #eaf0ff !important; }
+#posts pre { overflow-x: auto; }
+#chat { scrollbar-width: thin; }
+dialog::backdrop { background: rgba(15, 23, 42, .55); }
+#lightbox .modal-box { background: transparent; }
+#lightImage { max-width: 100%; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
