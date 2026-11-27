@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ "Create account" if mode == "register" else "Sign in" }} · LanShare{% endblock %}
+{% block body %}
+<main class="min-h-screen grid place-items-center p-4">
+  <div class="w-full max-w-sm">
+    <div class="mb-6 text-center">
+      <div class="inline-grid place-items-center w-14 h-14 rounded-2xl bg-primary text-primary-content text-2xl mb-3">⇄</div>
+      <h1 class="text-2xl font-bold">LanShare</h1>
+      <p class="text-slate-500 text-sm">Files, notes and links for everyone on this network.</p>
+    </div>
+    <form method="post" class="card bg-base-100 shadow-lg border border-base-300">
+      <div class="card-body gap-3">
+        <h2 class="card-title">{{ "Create your account" if mode == "register" else "Welcome back" }}</h2>
+        {% if error %}<div class="alert alert-error text-sm py-2">{{ error }}</div>{% endif %}
+        <label class="form-control">
+          <span class="label-text mb-1">Username</span>
+          <input name="username" class="input input-bordered" autocomplete="username" required autofocus>
+        </label>
+        <label class="form-control">
+          <span class="label-text mb-1">Password</span>
+          <input name="password" type="password" class="input input-bordered" minlength="6"
+                 autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required>
+        </label>
+        <button class="btn btn-primary mt-2">{{ "Create account" if mode == "register" else "Sign in" }}</button>
+        <p class="text-sm text-center text-slate-500">
+          {% if mode == "register" %}Already have one? <a class="link link-primary" href="{{ url_for('login') }}">Sign in</a>
+          {% else %}New here? <a class="link link-primary" href="{{ url_for('register') }}">Create an account</a>{% endif %}
+        </p>
+      </div>
+    </form>
+  </div>
+</main>
+{% endblock %}
